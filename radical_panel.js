@@ -24,11 +24,7 @@ export function targetRectForRadical(state) {
   const targetW = Math.min(region.w * 0.5, 90);
   const scale = targetW / bb.size[0];
   const targetH = bb.size[1] * scale;
-  // For the original 伊 layout, place the left radical (亻) left-of-centre
-  // and right radical (尹) at centre. For arbitrary characters loaded via
-  // the breakdown UI, just centre — the canvas is the right pane already.
-  const isOriginalDecomp = state.radicalData?.decomposition === '⿰亻尹';
-  const offset = isOriginalDecomp && state.radicalChoice === 0 ? -30 : 0;
+  const offset = state.radicalChoice === 0 ? -30 : 0;
   const cx = region.x + region.w / 2 + offset;
   const cy = region.y + region.h / 2;
   const min = [cx - targetW / 2, cy - targetH / 2];

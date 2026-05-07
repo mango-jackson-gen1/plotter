@@ -2,7 +2,6 @@
 
 import {
   makeInitialState, loadPoseFromRecord, initStrokesForRadical,
-  KEYPOINT_NAMES,
   addStroke, deleteStroke, clearStroke,
   initStrokeFromPose, initStrokeFromReference, defaultEffects,
   resolveChainFromPose,
@@ -11,9 +10,6 @@ import { renderPosePanel } from './pose_panel.js';
 import { renderRadicalPanel, targetRectForRadical } from './radical_panel.js';
 import { renderAll, bboxOf } from './render.js';
 import { buildSvg, downloadSvg, PAPER, drawableRegion } from './lib/svg.js';
-import {
-  loadDictionary, dictEntry, buildBreakdown, fetchCharacterStrokes, IDC_LABELS,
-} from './hanzi.js';
 
 const $ = (id) => document.getElementById(id);
 const state = makeInitialState();
@@ -36,83 +32,13 @@ async function loadRadicalData() {
   initStrokesForRadical(state);
 }
 
-// --- character breakdown + dynamic radical loading -----------------------
-
-async function runBreakdown(char) {
-  if (!char) return;
-  setMessage(`loading dictionary…`);
-  try {
-    await loadDictionary();
-  } catch (e) {
-    setMessage(e.message);
-    return;
-  }
-  const entry = dictEntry(char);
-  if (!entry) {
-    setMessage(`"${char}" not found in dictionary`);
-    return;
-  }
-  state.typedChar = char;
-  state.breakdown = buildBreakdown(char);
-  setMessage(`broke down ${char} — click a card to load it`);
-  rerender();
-}
-
-// Replace the radical reference with the strokes of the given character.
-// The right canvas auto-fits via bbox, so any character drops in cleanly.
-async function loadCharacterAsRadical(char) {
-  setMessage(`loading strokes for ${char}…`);
-  const { strokes } = await fetchCharacterStrokes(char);
-  state.radicalData = {
-    char: state.typedChar || char,
-    radicals: [{ id: char, strokes, label: 'from breakdown' }],
-  };
-  state.radicalChoice = 0;
-  state.selectedRadicalChar = char;
-  initStrokesForRadical(state);
-  setMessage(`${char} loaded — ${strokes.length} stroke${strokes.length === 1 ? '' : 's'}, ready to trace`);
-  rerender();
-}
-
 async function ingestPoseFile(file) {
   const text = await file.text();
-  const isCsv = /\.csv$/i.test(file.name) || (text.trim()[0] !== '{' && text.trim()[0] !== '[');
-  const record = isCsv ? csvToPoseRecord(text) : firstRecord(JSON.parse(text));
-  loadPoseFromRecord(state, record);
-  state.poseFilename = file.name.replace(/\.(csv|json)$/i, '');
+  const data = JSON.parse(text);
+  const records = Array.isArray(data) ? data : [data];
+  loadPoseFromRecord(state, records[0]);
+  state.poseFilename = file.name.replace(/\.json$/i, '');
   rerender();
-}
-
-function firstRecord(data) {
-  return Array.isArray(data) ? data[0] : data;
-}
-
-// Parse a pose-export CSV (one frame per row, columns `<kp>_x|_y|_conf`) and
-// return the same { keypoints, video_w, video_h } record shape that
-// loadPoseFromRecord expects. Uses just the first row — the manual editor
-// only needs one pose at a time as a visual reference.
-function csvToPoseRecord(text) {
-  const lines = text.trim().split(/\r?\n/);
-  if (lines.length < 2) throw new Error('CSV has no data rows');
-  const header = lines[0].split(',').map((s) => s.trim());
-  const cells = lines[1].split(',');
-  const get = (col) => {
-    const i = header.indexOf(col);
-    return i >= 0 ? cells[i] : undefined;
-  };
-  const keypoints = {};
-  for (const n of KEYPOINT_NAMES) {
-    keypoints[n] = {
-      x:    parseFloat(get(`${n}_x`))    || 0,
-      y:    parseFloat(get(`${n}_y`))    || 0,
-      conf: parseFloat(get(`${n}_conf`)) || 0,
-    };
-  }
-  return {
-    keypoints,
-    video_w: parseFloat(get('video_w')) || 0,
-    video_h: parseFloat(get('video_h')) || 0,
-  };
 }
 
 // --- pose-bbox transform (for "init from pose" button) ------------------
@@ -159,75 +85,7 @@ function rerender() {
   });
   renderStrokeList();
   renderEffectsPanel();
-  renderRadicalSelect();
-  renderBreakdownPanel();
   renderStatus();
-}
-
-// Repopulate the radical <select> from whatever radicals state.radicalData has.
-function renderRadicalSelect() {
-  const sel = $('radicalChoice');
-  if (!sel) return;
-  const opts = (state.radicalData?.radicals || []).map((r, i) => {
-    const label = r.label ? ` (${r.label})` : '';
-    return `<option value="${i}" ${i === state.radicalChoice ? 'selected' : ''}>${r.id}${label}</option>`;
-  }).join('');
-  sel.innerHTML = opts || '<option disabled>no radicals</option>';
-}
-
-// Render the breakdown UI for the typed character. One row per breakdown
-// level; each card is clickable and loads that component's strokes onto
-// the radical canvas.
-function renderBreakdownPanel() {
-  const panel = $('breakdownPanel');
-  if (!panel) return;
-  const bd = state.breakdown;
-  if (!bd) { panel.classList.add('empty'); panel.innerHTML = ''; return; }
-  panel.classList.remove('empty');
-
-  const entry = dictEntry(bd.root.char) || {};
-  const py = (entry.pinyin || []).join(', ');
-  const def = entry.definition || '';
-  const idcLabel = bd.root.idc ? ` · ${bd.root.idc} ${IDC_LABELS[bd.root.idc] || ''}` : '';
-  const selected = state.selectedRadicalChar;
-
-  const levelsHtml = bd.levels.map((chars, i) => {
-    if (!chars.length) return '';
-    const cards = chars.map((c) => {
-      const e = dictEntry(c) || {};
-      const cpy = (e.pinyin || [])[0] || '';
-      const isSel = c === selected;
-      return `<div class="bd-card ${isSel ? 'selected' : ''}" data-bd-char="${escapeAttr(c)}" title="${escapeAttr(e.definition || '')}">
-        <span class="ch">${escapeText(c)}</span>${cpy ? `<span class="py">${escapeText(cpy)}</span>` : ''}
-      </div>`;
-    }).join('');
-    const tag = i === 0 ? 'whole' : `level ${i}`;
-    return `<div class="bd-level"><span class="bd-level-tag">${tag}</span>${cards}</div>`;
-  }).join('');
-
-  panel.innerHTML = `
-    <div class="bd-header">
-      <span class="bd-title">breakdown</span>
-      <span class="bd-char">${escapeText(bd.root.char)}</span>
-      <span class="bd-meta">${escapeText(py)}${py && def ? ' · ' : ''}${escapeText(def)}${escapeText(idcLabel)}</span>
-      <span class="bd-meta" style="margin-left:auto;">click any card → load it onto the right canvas</span>
-    </div>
-    <div class="bd-levels">${levelsHtml || '<div class="bd-meta">(atomic — no further breakdown)</div>'}</div>
-  `;
-  panel.querySelectorAll('[data-bd-char]').forEach((el) => {
-    el.addEventListener('click', () => {
-      const ch = el.getAttribute('data-bd-char');
-      loadCharacterAsRadical(ch).catch((err) => setMessage(`load failed: ${err.message}`));
-    });
-  });
-}
-
-function escapeText(s) {
-  return String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-function escapeAttr(s) {
-  return escapeText(s).replace(/"/g, '&quot;');
 }
 
 function renderStrokeList() {
@@ -456,21 +314,8 @@ function bindControls() {
 
   $('radicalChoice').addEventListener('change', (e) => {
     state.radicalChoice = +e.target.value;
-    const r = state.radicalData?.radicals[state.radicalChoice];
-    state.selectedRadicalChar = r ? r.id : null;
     initStrokesForRadical(state);
     rerender();
-  });
-
-  $('breakBtn').addEventListener('click', () => {
-    const v = $('charInput').value.trim();
-    if (v) runBreakdown(v[0]);
-  });
-  $('charInput').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      const v = e.target.value.trim();
-      if (v) runBreakdown(v[0]);
-    }
   });
 
   $('poseFile').addEventListener('change', async (e) => {

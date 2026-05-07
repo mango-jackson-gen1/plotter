@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>demo4 — manual pen-tool calligraphy</title>
+  <title>demo 5 — manual pen-tool calligraphy</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: -apple-system, system-ui, sans-serif; margin: 0; padding: 0.6rem; background: #f3f3f3; color: #222; }
@@ -61,45 +61,26 @@
 
     .status { font-size: 0.72rem; color: #666; padding: 0.45rem 0.6rem; background: #fff; border: 1px solid #ddd; border-radius: 4px; margin-top: 0.45rem; }
     .legend { font-size: 0.66rem; color: #888; line-height: 1.4; margin-top: 0.4rem; padding: 0.35rem; background: #fafafa; border-radius: 3px; }
-
-    /* breakdown panel */
-    .breakdown { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 0.5rem 0.6rem; margin-bottom: 0.5rem; font-size: 0.78rem; }
-    .breakdown.empty { display: none; }
-    .breakdown .bd-header { display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.4rem; flex-wrap: wrap; }
-    .breakdown .bd-title { font-size: 0.72rem; color: #888; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
-    .breakdown .bd-char { font-size: 1.2rem; font-weight: 600; }
-    .breakdown .bd-meta { color: #888; font-style: italic; }
-    .breakdown .bd-levels { display: flex; flex-direction: column; gap: 0.3rem; }
-    .breakdown .bd-level { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
-    .breakdown .bd-level-tag { font-size: 0.65rem; color: #888; min-width: 4.4em; text-transform: uppercase; letter-spacing: 0.04em; }
-    .breakdown .bd-card { border: 1px solid #ccc; background: #fafafa; padding: 0.2rem 0.45rem 0.25rem; border-radius: 3px; cursor: pointer; min-width: 2.4em; text-align: center; font-family: "Songti SC","STSong","Noto Serif CJK SC", serif; font-size: 1.1rem; line-height: 1.1; transition: background 0.12s ease; }
-    .breakdown .bd-card .ch { display: block; }
-    .breakdown .bd-card .py { display: block; font-family: -apple-system, system-ui, sans-serif; font-size: 0.6rem; color: #888; font-style: italic; margin-top: 1px; }
-    .breakdown .bd-card:hover { background: #eef3fa; border-color: #1a73e8; }
-    .breakdown .bd-card.selected { background: #fff5f3; border-color: #e0432a; color: #a0220a; }
-    .breakdown .bd-error { color: #a0220a; font-style: italic; }
   </style>
 </head>
 <body>
-  <h1>demo4 — manual pen-tool calligraphy <span class="sub">click to place points · scroll to resize · drag to move · shift-click to delete</span></h1>
+  <h1>demo 5 — manual pen-tool calligraphy <span class="sub">click to place points · scroll to resize · drag to move · shift-click to delete</span></h1>
 
   <div class="topbar">
     <strong>tool:</strong>
     <button class="tool" data-tool="pen"    title="P · click on canvas to add a point to the selected stroke">pen [P]</button>
     <button class="tool" data-tool="select" title="V · click handles to select / drag / shift-click delete">select [V]</button>
     <span class="sep"></span>
-    <label>character: <input type="text" id="charInput" maxlength="2" size="2" style="font-size:1rem;text-align:center;width:2.4em;" placeholder="字"></label>
-    <button id="breakBtn" class="tool" title="break this character into radicals & components">break down</button>
     <label>radical:
-      <select id="radicalChoice"></select>
+      <select id="radicalChoice">
+        <option value="0">亻 (left)</option>
+        <option value="1" selected>尹 (right)</option>
+      </select>
     </label>
-    <span class="sep"></span>
-    <label>pose file: <input type="file" id="poseFile" accept=".json,.csv"></label>
+    <label>pose JSON: <input type="file" id="poseFile" accept=".json"></label>
     <span class="sep"></span>
     <button id="save">save SVG ↓</button>
   </div>
-
-  <div class="breakdown empty" id="breakdownPanel"></div>
 
   <div class="layout">
     <!-- LEFT: controls + stroke list + effects -->
@@ -141,7 +122,6 @@
 
   <div class="status" id="status">loading…</div>
 
-  <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
   <script type="module" src="main.js"></script>
 </body>
 </html>

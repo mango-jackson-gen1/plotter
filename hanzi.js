@@ -29,7 +29,6 @@ let dictPromise = null;
 // Try a few candidate locations so the demo works whether the user serves
 // from inside the demo folder or from the parent calligraphy/ folder.
 const DICT_CANDIDATES = [
-  'dictionary.txt',
   '../makemeahanzi-master/dictionary.txt',
   '/makemeahanzi-master/dictionary.txt',
   'makemeahanzi-master/dictionary.txt',

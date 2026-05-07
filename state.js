@@ -50,10 +50,6 @@ export function makeInitialState() {
 
     radicalData: null,
     radicalChoice: 1,
-    selectedRadicalChar: null,    // which char from the breakdown is loaded
-
-    typedChar: '',                // last character typed into the breakdown box
-    breakdown: null,              // { root, levels: [[char,...]] } or null
 
     strokes: [],
 
@@ -101,31 +97,18 @@ export function defaultEffects() {
   };
 }
 
-// Build a generic stroke scaffold (one entry per reference stroke) when the
-// radical is not in the hand-curated RADICAL_STROKE_TEMPLATES table. Used for
-// arbitrary characters loaded via the hanzi-breakdown input.
-function genericTemplatesForRadical(radical) {
-  const n = (radical && radical.strokes) ? radical.strokes.length : 0;
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    out.push({ id: `s${i + 1}`, label: `stroke ${i + 1}`, baseChain: [] });
-  }
-  return out;
-}
-
 // Initialize the strokes array for the currently selected radical. All strokes
 // start EMPTY — the user fills them with the pen tool. The number/labels of
 // strokes match the radical's stroke count so the stroke list reads as a
 // scaffold ("stroke 1, 2, 3, 4 for 尹").
 export function initStrokesForRadical(state) {
   if (!state.radicalData) { state.strokes = []; return; }
-  const radical = state.radicalData.radicals[state.radicalChoice];
-  if (!radical) { state.strokes = []; state.selectedStrokeIdx = -1; return; }
-  const tmpls = RADICAL_STROKE_TEMPLATES[radical.id] || genericTemplatesForRadical(radical);
+  const radId = state.radicalData.radicals[state.radicalChoice].id;
+  const tmpls = RADICAL_STROKE_TEMPLATES[radId] || [];
   state.strokes = tmpls.map((t) => ({
     id: t.id,
     label: t.label,
-    baseChain: t.baseChain || [],
+    baseChain: t.baseChain,
     points: [],            // [{x, y, width, conf}, ...] in radical-mm space
     effects: defaultEffects(),
   }));
