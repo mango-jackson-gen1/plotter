@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>demo4 — manual pen-tool calligraphy</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, system-ui, sans-serif; margin: 0; padding: 0.6rem; background: #f3f3f3; color: #222; }
+    body.hide-pose .layout { grid-template-columns: 320px 1fr; }
+    body.hide-pose #poseHost { display: none; }
+    h1 { font-size: 0.95rem; margin: 0 0 0.5rem 0; font-weight: 600; }
+    h1 .sub { color: #888; font-weight: 400; font-size: 0.85em; }
+
+    .topbar { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; padding: 0.45rem 0.6rem; background: #fff; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 0.5rem; }
+    .topbar > * { font-size: 0.82rem; }
+    .topbar .sep { width: 1px; height: 1.5em; background: #ddd; }
+    .topbar button { padding: 0.4rem 0.75rem; cursor: pointer; background: #222; color: #fff; border: none; border-radius: 3px; font-size: 0.82rem; }
+    .topbar button.tool { background: #fff; color: #333; border: 1px solid #ccc; }
+    .topbar button.tool:hover { background: #eee; }
+    .topbar button.tool.active { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+    .topbar button:hover { background: #444; }
+    .topbar button.tool:hover { background: #eee; }
+    .topbar button.tool.active:hover { background: #1a73e8; }
+
+    .layout { display: grid; grid-template-columns: 320px 1fr 1fr; gap: 0.6rem; height: calc(100vh - 7.5rem); }
+    .panel { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 0.6rem; overflow: auto; min-height: 0; }
+    .panel h2 { font-size: 0.78rem; margin: 0 0 0.4rem 0; text-transform: uppercase; color: #888; font-weight: 600; letter-spacing: 0.04em; }
+    .controls .row { margin-bottom: 0.45rem; font-size: 0.78rem; color: #555; }
+    .controls .row label { display: block; }
+    .controls input[type="range"] { width: 100%; }
+    .controls .val { color: #888; float: right; }
+    .controls select, .controls input[type="number"] { font-family: inherit; padding: 0.2rem; width: 100%; }
+    .group-title { font-size: 0.68rem; text-transform: uppercase; color: #aaa; margin: 0.6rem 0 0.25rem 0; font-weight: 600; }
+    .canvas-host { display: flex; flex-direction: column; min-height: 0; }
+    .canvas-host h2 { flex: 0 0 auto; }
+    .canvas-frame { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; }
+
+    .stroke-row { display: grid; grid-template-columns: 1.4em 1fr auto; gap: 0.35rem; align-items: center; padding: 0.35rem 0.45rem; border: 1px solid #eee; border-radius: 3px; margin-bottom: 0.25rem; cursor: pointer; font-size: 0.78rem; }
+    .stroke-row:hover { background: #fafafa; }
+    .stroke-row.selected { border-color: #e0432a; background: #fff5f3; }
+    .stroke-add-row { display: flex; gap: 0.3rem; cursor: default; padding: 0.2rem 0; border: none; }
+    .stroke-add-row:hover { background: transparent; }
+    .stroke-idx { color: #888; font-weight: 600; }
+    .stroke-main { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+    .stroke-label { font-weight: 500; }
+    .stroke-meta { font-size: 0.66rem; color: #888; display: flex; gap: 0.4rem; align-items: center; }
+    .stroke-pts { color: #1a73e8; font-weight: 500; }
+    .stroke-fx { color: #aaa; }
+    .stroke-actions { display: flex; gap: 0.15rem; }
+    .mini { font-size: 0.68rem; padding: 0.13rem 0.4rem; border: 1px solid #ccc; background: #fff; border-radius: 2px; cursor: pointer; color: #555; }
+    .mini:hover { background: #f3f3f3; }
+    .full-btn { flex: 1; font-size: 0.74rem; padding: 0.3rem; border: 1px solid #bbb; background: #fafafa; border-radius: 3px; cursor: pointer; color: #333; }
+    .full-btn:hover { background: #eee; }
+    .full-btn.danger { color: #a0220a; border-color: #d8a8a0; }
+    .full-btn.danger:hover { background: #fff0ee; }
+
+    .effects-panel { background: #fafafa; border: 1px solid #eee; border-radius: 4px; padding: 0.5rem; margin-top: 0.5rem; }
+    .effects-panel .no-sel { color: #aaa; font-style: italic; font-size: 0.78rem; padding: 0.5rem; text-align: center; }
+    .effects-panel .pt-info { background: #fff5f3; border: 1px solid #ffd6cc; border-radius: 3px; padding: 0.3rem 0.4rem; font-size: 0.78rem; }
+    .effects-panel .pt-info.dim { background: #f8f8f8; border-color: #eee; color: #aaa; font-style: italic; }
+
+    .status { font-size: 0.72rem; color: #666; padding: 0.45rem 0.6rem; background: #fff; border: 1px solid #ddd; border-radius: 4px; margin-top: 0.45rem; }
+    .legend { font-size: 0.66rem; color: #888; line-height: 1.4; margin-top: 0.4rem; padding: 0.35rem; background: #fafafa; border-radius: 3px; }
+
+    /* breakdown panel */
+    .breakdown { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 0.5rem 0.6rem; margin-bottom: 0.5rem; font-size: 0.78rem; }
+    .breakdown.empty { display: none; }
+    .breakdown .bd-header { display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.4rem; flex-wrap: wrap; }
+    .breakdown .bd-title { font-size: 0.72rem; color: #888; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+    .breakdown .bd-char { font-size: 1.2rem; font-weight: 600; }
+    .breakdown .bd-meta { color: #888; font-style: italic; }
+    .breakdown .bd-levels { display: flex; flex-direction: column; gap: 0.3rem; }
+    .breakdown .bd-level { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+    .breakdown .bd-level-tag { font-size: 0.65rem; color: #888; min-width: 4.4em; text-transform: uppercase; letter-spacing: 0.04em; }
+    .breakdown .bd-card { border: 1px solid #ccc; background: #fafafa; padding: 0.2rem 0.45rem 0.25rem; border-radius: 3px; cursor: pointer; min-width: 2.4em; text-align: center; font-family: "Songti SC","STSong","Noto Serif CJK SC", serif; font-size: 1.1rem; line-height: 1.1; transition: background 0.12s ease; }
+    .breakdown .bd-card .ch { display: block; }
+    .breakdown .bd-card .py { display: block; font-family: -apple-system, system-ui, sans-serif; font-size: 0.6rem; color: #888; font-style: italic; margin-top: 1px; }
+    .breakdown .bd-card:hover { background: #eef3fa; border-color: #1a73e8; }
+    .breakdown .bd-card.selected { background: #fff5f3; border-color: #e0432a; color: #a0220a; }
+    .breakdown .bd-error { color: #a0220a; font-style: italic; }
+  </style>
+</head>
+<body>
+  <h1>demo4 — manual pen-tool calligraphy <span class="sub">click to place points · scroll to resize · drag to move · shift-click to delete</span></h1>
+
+  <div class="topbar">
+    <strong>tool:</strong>
+    <button class="tool" data-tool="pen"    title="P · click on canvas to add a point to the selected stroke">pen [P]</button>
+    <button class="tool" data-tool="select" title="V · click handles to select / drag / shift-click delete">select [V]</button>
+    <span class="sep"></span>
+    <label>character: <input type="text" id="charInput" maxlength="2" size="2" style="font-size:1rem;text-align:center;width:2.4em;" placeholder="字"></label>
+    <button id="breakBtn" class="tool" title="break this character into radicals & components">break down</button>
+    <label>radical:
+      <select id="radicalChoice"></select>
+    </label>
+    <span class="sep"></span>
+    <label>pose file: <input type="file" id="poseFile" accept=".json,.csv"></label>
+    <span class="sep"></span>
+    <button id="save">save SVG ↓</button>
+  </div>
+
+  <div class="breakdown empty" id="breakdownPanel"></div>
+
+  <div class="layout">
+    <!-- LEFT: controls + stroke list + effects -->
+    <div class="panel controls">
+      <h2>canvas</h2>
+      <div class="row"><label>pen width (mm) <span class="val" id="penMmVal">1.0</span>
+        <input type="range" id="penMm" min="0.3" max="2.5" step="0.05" value="1.0"></label></div>
+      <div class="row"><label>default width new pts (mm) <span class="val" id="defaultWidthVal">2.5</span>
+        <input type="range" id="defaultWidth" min="0.5" max="10" step="0.1" value="2.5"></label></div>
+
+      <div class="group-title">overlays</div>
+      <div class="row"><label><input type="checkbox" id="showRef" checked> radical reference (gray guide)</label></div>
+      <div class="row"><label><input type="checkbox" id="showHandles" checked> control-point handles</label></div>
+      <div class="row"><label><input type="checkbox" id="showPosePanel" checked> show pose panel (left, reference)</label></div>
+
+      <div class="group-title">strokes</div>
+      <div id="strokeList"></div>
+
+      <div class="effects-panel" id="effectsPanel"></div>
+
+      <div class="legend">
+        <strong>workflow:</strong> pick a stroke → pen tool → click to place control points → switch to select → drag to refine, scroll to resize.
+        <strong>tip:</strong> use the per-stroke <em>ref</em> button to bootstrap from the makemeahanzi median, then refine.
+      </div>
+    </div>
+
+    <!-- MIDDLE: pose panel (visual reference) -->
+    <div class="panel canvas-host" id="poseHost">
+      <h2>pose · visual reference (drag if you want)</h2>
+      <div class="canvas-frame" id="posePanel"></div>
+    </div>
+
+    <!-- RIGHT: radical canvas -->
+    <div class="panel canvas-host">
+      <h2>radical · pen-tool canvas</h2>
+      <div class="canvas-frame" id="radicalPanel"></div>
+    </div>
+  </div>
+
+  <div class="status" id="status">loading…</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
